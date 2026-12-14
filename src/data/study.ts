@@ -135,7 +135,7 @@ export const TOPICS: Topic[] = [
   { id: "fa", label: "Fa, primero cómodo y después con cejilla", to: "/acordes?r=5&q=maj" },
   { id: "formar", label: "Saber por qué un acorde es mayor o menor", to: "/formacion" },
   { id: "penta", label: "Pentatónica menor, caja 1", to: "/escalas?r=9&s=pentMin&box=1" },
-  { id: "rasgueo", label: "Un rasgueo de corcheas que no se cae", to: "/practica" },
+  { id: "rasgueo", label: "Un rasgueo de corcheas que no se cae", to: "/practica/rasgueo" },
   { id: "cancion", label: "Una canción de cuatro acordes de punta a punta", to: "/canciones/let-it-be" },
   { id: "intervalos", label: "Nombrar 3ª, 5ª y b7", to: "/teoria/intervalos" },
   { id: "circulo", label: "Leer el círculo de quintas", to: "/teoria/circulo" },
@@ -178,7 +178,7 @@ export const LESSONS: Lesson[] = [
     blocks: [
       { type: "p", text: "Toda la teoría de la guitarra cabe en una idea: la distancia entre dos notas. El semitono es un traste. El tono son dos trastes." },
       { type: "p", text: "Las doce notas son Do, Do#, Re, Re#, Mi, Fa, Fa#, Sol, Sol#, La, La#, Si, y vuelta a Do. Las mismas con bemoles: Reb es la misma tecla y el mismo traste que Do#. Se llaman enarmónicas. En acordes verás las dos escrituras; suenan igual." },
-      { type: "note", text: "En la barra lateral puedes forzar sostenidos, bemoles, o dejar que la app elija (Si bemol, no La sostenido; Fa sostenido, no Sol bemol)." },
+      { type: "note", text: "En Preferencias puedes forzar sostenidos, bemoles, o dejar que la app elija (Si bemol, no La sostenido; Fa sostenido, no Sol bemol)." },
     ],
   },
   {
@@ -323,12 +323,12 @@ export const LESSONS: Lesson[] = [
   {
     id: "practicar",
     kicker: "El hábito",
-    title: "Cómo estudiar sin convertir esto en un curso",
+    title: "Cómo organizar tu práctica",
     blocks: [
       { type: "p", text: "Veinte minutos seguidos valen más que una hora dispersa. Un reparto que cabe en una noche: cinco de afinación y de una forma de acorde, cinco de un rasgueo con metrónomo lento, cinco de una canción, cinco de una caja de pentatónica o de un riff." },
       { type: "p", text: "Toca lento hasta que salga limpio. Sube el tempo solo cuando a esa velocidad ya no piensas en los dedos. Si un cambio se cae, aíslalo: los dos acordes, cuatro repeticiones, y vuelta a la canción." },
-      { type: "ul", items: ["Marca en el inicio lo que ya miraste. No es una nota: es para no repetir siempre lo mismo.", "Guarda canciones y riffs. Mañana abres solo eso.", "El oído se educa escuchando el cambio y cantándolo antes de rasguearlo.", "Cuando algo suene mal, afina otra vez antes de culpar a la mano."] },
-      { type: "note", text: "No hay nivel que desbloquear. El cuaderno está entero desde el primer día. Vuelve a la página que haga falta." },
+      { type: "ul", items: ["Usa la lista de repaso en Mi curso para marcar los temas que ya practicabas.", "Guarda canciones y riffs. Mañana abres solo eso.", "El oído se educa escuchando el cambio y cantándolo antes de rasguearlo.", "Cuando algo suene mal, afina otra vez antes de culpar a la mano."] },
+      { type: "note", text: "Puedes volver a cualquier lección del curso. Guarda en tus apuntes los cambios que quieres practicar mañana." },
     ],
   },
 ];

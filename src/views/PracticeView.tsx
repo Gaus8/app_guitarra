@@ -1,3 +1,5 @@
+import { useParams, Link } from "react-router-dom";
+import { correlate } from "../lib/pitch";
 import { useEffect, useRef, useState } from "react";
 import { ChordDiagram } from "../components/ChordDiagram";
 import { Button, PageHeader } from "../components/ui";
@@ -28,24 +30,27 @@ interface Question {
   diagram?: string;
 }
 
+const tools = [
+  ["afinador","Afinador", Tuner],
+  ["metronomo","Metrónomo", Metronome],
+  ["rasgueo","Rasgueo", StrumTrainer],
+  ["repaso","Repaso", Quiz],
+] as const;
+
 export function PracticeView() {
-  return (
-    <div className="space-y-12">
-      <PageHeader
-        kicker="Práctica"
-        title="Afinar, el pulso y un poco de memoria."
-        lede="El metrónomo, las seis cuerdas de referencia, un afinador con el micrófono y una ronda corta para ver si el mástil ya dice la verdad."
-      />
-      <Metronome />
-      <Tuner />
-      <StrumTrainer />
-      <Quiz />
+  const {tool} = useParams();
+  const [current,,Tool] = tools.find(([id])=>id===tool) ?? tools[0];
+  return <div>
+    <PageHeader kicker="Herramientas" title="Práctica" lede="Afina antes de empezar. Después elige un pulso cómodo para acompañar tus ejercicios."/>
+    <div className="mb-6 flex flex-wrap gap-2">
+      {tools.map(([id,name])=><Link className="choice" aria-current={id===current?"page":undefined} key={id} to={"/practica/"+id}>{name}</Link>)}
     </div>
-  );
+    <div className="panel p-5 md:p-7"><Tool/></div>
+  </div>;
 }
 
-function Metronome() {
-  const [bpm, setBpm] = useState(80);
+export function Metronome() {
+  const [bpm, setBpm] = useState(60);
   const [beats, setBeats] = useState(4);
   const [running, setRunning] = useState(false);
   const [current, setCurrent] = useState(0);
@@ -59,12 +64,13 @@ function Metronome() {
     let count = 0;
     let alive = true;
     let timer = 0;
-    const ui: number[] = [];
-    const nodes: AudioScheduledSourceNode[] = [];
+    const ui = new Set<number>();
+    const nodes = new Set<AudioScheduledSourceNode>();
     const loop = () => {
       if (!alive) return;
+      if (next < ctx.currentTime) next = ctx.currentTime + 0.04;
       while (next < ctx.currentTime + 0.2) {
-        const accent = count % beats === 0;
+        const accent = count % beats === 0 || (beats === 6 && count % beats === 3);
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
         osc.frequency.setValueAtTime(accent ? 1400 : 900, next);
@@ -75,9 +81,14 @@ function Metronome() {
         gain.connect(ctx.destination);
         osc.start(next);
         osc.stop(next + 0.06);
-        nodes.push(osc);
+        nodes.add(osc);
+        osc.onended = () => nodes.delete(osc);
         const shown = count % beats;
-        ui.push(window.setTimeout(() => setCurrent(shown), Math.max(0, (next - ctx.currentTime) * 1000)));
+        const id = window.setTimeout(() => {
+          ui.delete(id);
+          setCurrent(shown);
+        }, Math.max(0, (next - ctx.currentTime) * 1000));
+        ui.add(id);
         count += 1;
         next += 60 / bpm;
       }
@@ -105,16 +116,17 @@ function Metronome() {
     const gaps: number[] = [];
     for (let index = 1; index < taps.current.length; index += 1) gaps.push(taps.current[index] - taps.current[index - 1]);
     const average = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
-    setBpm(Math.max(40, Math.min(220, Math.round(60000 / average))));
+    setBpm(Math.max(40, Math.min(200, Math.round(60000 / average))));
   }
 
   return (
     <section>
       <h2 className="font-serif text-3xl">Metrónomo</h2>
-      <div className="mt-4 flex items-center gap-4">
+      <p className="mt-2 text-sm text-muted">Ajusta los pulsos por minuto (BPM) y el número de clics por compás.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
         <p className="font-serif text-6xl tabular-nums">{bpm}</p>
         <div>
-          <input type="range" min={40} max={200} value={bpm} onChange={(event) => setBpm(Number(event.target.value))} />
+          <input aria-label="Pulsos por minuto" type="range" min={40} max={200} value={bpm} onChange={(event) => setBpm(Number(event.target.value))} />
           <div className="mt-2 flex gap-2">
             {[3, 4, 6].map((value) => (
               <button key={value} type="button" onClick={() => setBeats(value)} className={`rounded-full px-3 py-1 text-sm ${beats === value ? "bg-amber text-paper-ink" : "bg-white/5"}`}>
@@ -139,10 +151,11 @@ function Metronome() {
   );
 }
 
-function Tuner() {
+export function Tuner() {
   const prefs = usePrefs();
+  const [target, setTarget] = useState<number | null>(null);
   const [listening, setListening] = useState(false);
-  const [pitch, setPitch] = useState<{ pc: number; cents: number; freq: number } | null>(null);
+  const [pitch, setPitch] = useState<{ pc: number; freq: number } | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -151,7 +164,11 @@ function Tuner() {
     let raf = 0;
     let stream: MediaStream | null = null;
     const ctx = ensureAudio();
-    if (!ctx) return;
+    if (!ctx || !navigator.mediaDevices?.getUserMedia) {
+      setListening(false);
+      setError("El micrófono necesita un navegador compatible y una conexión segura. Usa las referencias de oído.");
+      return;
+    }
     navigator.mediaDevices
       .getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false } })
       .then((media) => {
@@ -162,7 +179,7 @@ function Tuner() {
         stream = media;
         const source = ctx.createMediaStreamSource(media);
         const analyser = ctx.createAnalyser();
-        analyser.fftSize = 2048;
+        analyser.fftSize = 4096;
         source.connect(analyser);
         const buffer = new Float32Array(analyser.fftSize);
         let last = 0;
@@ -175,12 +192,12 @@ function Tuner() {
           if (freq > 70 && freq < 500) {
             const exact = 69 + 12 * Math.log2(freq / 440);
             const midi = Math.round(exact);
-            setPitch({ pc: ((midi % 12) + 12) % 12, cents: Math.round((exact - midi) * 100), freq });
+            setPitch({ pc: ((midi % 12) + 12) % 12, freq });
           } else setPitch(null);
         };
         raf = requestAnimationFrame(tick);
       })
-      .catch(() => setError("El navegador no dejó usar el micrófono."));
+      .catch(() => { if (!dead) { setError("No se pudo abrir el micrófono. Revisa los permisos o usa las referencias de oído."); setListening(false); } });
     return () => {
       dead = true;
       cancelAnimationFrame(raf);
@@ -191,30 +208,34 @@ function Tuner() {
   const nearest = OPEN_MIDI.map((midi, index) => ({ index, freq: midiToFreq(midi) })).reduce((best, item) =>
     pitch && Math.abs(Math.log2(item.freq / pitch.freq)) < Math.abs(Math.log2(best.freq / pitch.freq)) ? item : best,
   );
+  const index = target ?? nearest.index;
+  const cents = pitch ? Math.round(1200*Math.log2(pitch.freq / midiToFreq(OPEN_MIDI[index]))) : 0;
+  const inTune = Math.abs(cents) < 8;
 
   return (
     <section>
       <h2 className="font-serif text-3xl">Afinador</h2>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
-        Primero, la referencia de cada cuerda. Si afinas de oído: traste 5 contra la cuerda de abajo, salvo entre Sol y Si, que es el traste 4.
+        Pulsa una cuerda para escucharla y fijarla como objetivo. Deja que termine el ejemplo antes de tocar. En automático se compara con la cuerda al aire más cercana.
       </p>
       <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
         {STRING_NAME.map((name, index) => (
-          <button key={name} type="button" onClick={() => playMidi(OPEN_MIDI[index])} className="rounded-2xl bg-panel px-2 py-3 text-sm">
+          <button key={name} type="button" aria-pressed={index===target} onClick={() => { setTarget(index); playMidi(OPEN_MIDI[index]); }} className="rounded-xl bg-white/5 px-1 py-3 text-sm aria-pressed:ring-2 aria-pressed:ring-amber">
             <span className="block font-medium">{noteName(OPEN_MIDI[index] % 12, prefs.naming)}</span>
-            <span className="text-xs text-muted">{name}</span>
+            <span className="text-xs text-muted">{6-index}.ª · {name}</span>
           </button>
         ))}
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-4">
-        <Button variant="primary" onClick={() => { setError(""); setListening((value) => !value); }}>
+        <button className="choice" aria-pressed={target===null} onClick={()=>setTarget(null)}>Automático</button>
+        <Button variant="primary" onClick={() => { setPitch(null); setError(""); setListening((value) => !value); }}>
           {listening ? "Cerrar micrófono" : "Escuchar la guitarra"}
         </Button>
         {pitch ? (
           <p className="font-serif text-4xl">
             {noteName(pitch.pc, prefs.naming)}
-            <span className={`ml-3 text-lg ${Math.abs(pitch.cents) < 8 ? "text-moss" : "text-muted"}`}>
-              {pitch.cents > 0 ? `+${pitch.cents}` : pitch.cents} cents
+            <span className={`ml-3 text-lg ${inTune ? "text-moss" : "text-muted"}`}>
+              {cents > 0 ? `+${cents}` : cents} cents
             </span>
           </p>
         ) : (
@@ -225,25 +246,25 @@ function Tuner() {
         <i className="absolute top-1/2 left-1/2 h-4 w-px -translate-y-1/2 bg-white/40" />
         {pitch ? (
           <i
-            className={`absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded-full ${Math.abs(pitch.cents) < 8 ? "bg-moss" : "bg-amber"}`}
-            style={{ left: `${Math.min(100, Math.max(0, 50 + pitch.cents))}%` }}
+            className={`absolute top-1/2 h-4 w-1 -translate-y-1/2 rounded-full ${inTune ? "bg-moss" : "bg-amber"}`}
+            style={{ left: `${Math.min(100, Math.max(0, 50 + cents))}%` }}
           />
         ) : null}
       </div>
       {pitch ? (
         <p className="mt-2 text-xs text-muted">
-          La cuerda al aire más cercana es {STRING_NAME[nearest.index]}. Si el centro está a la derecha, estás alto.
+          Objetivo {6-index}.ª · {STRING_NAME[index]} ({midiToFreq(OPEN_MIDI[index]).toFixed(1)} Hz). {inTune ? "Afinada" : Math.abs(cents)>80 ? "Comprueba la cuerda y la referencia antes de ajustar." : cents<0?"Suena grave. Sube un poco.":"Suena aguda. Baja un poco."}
         </p>
       ) : null}
     </section>
   );
 }
 
-function StrumTrainer() {
+export function StrumTrainer() {
   const prefs = usePrefs();
-  const [strumId, setStrumId] = useState(STRUMS[0].id);
+  const [strumId, setStrumId] = useState("negras");
   const [chord, setChord] = useState("G");
-  const [bpm, setBpm] = useState(80);
+  const [bpm, setBpm] = useState(60);
   const [step, setStep] = useState<number | null>(null);
   const strum = STRUMS.find((item) => item.id === strumId) ?? STRUMS[0];
   const voicing = findVoicing(chord);
@@ -266,7 +287,7 @@ function StrumTrainer() {
         ))}
       </div>
       <p className="mt-3 text-sm text-muted">{strum.detail}</p>
-      <div className="mt-3 flex gap-2">
+      <div className="mt-3 flex flex-wrap gap-2">
         {strum.steps.map((item, index) => (
           <span key={`${item.t}-${index}`} className={`grid h-10 w-10 place-items-center rounded-full text-lg ${step === index ? "bg-amber text-paper-ink" : "bg-white/5"}`}>
             {item.dir === "D" ? "↓" : item.dir === "U" ? "↑" : "●"}
@@ -327,7 +348,7 @@ function Quiz() {
   return (
     <section>
       <h2 className="font-serif text-3xl">Una ronda</h2>
-      <p className="mt-2 text-sm text-muted">Seis preguntas. Notas, intervalos y acordes que ya están en el cuaderno.</p>
+      <p className="mt-2 text-sm text-muted">Preguntas de notas, intervalos y acordes.</p>
       {questions.length === 0 || !question ? (
         <Button className="mt-4" variant="primary" onClick={start}>
           Empezar
@@ -457,25 +478,6 @@ function buildQuiz(naming: Parameters<typeof noteName>[1]): Question[] {
     answer: degreeOptions.indexOf(degreeAnswer),
   });
   return shuffle(questions);
-}
-
-function correlate(buffer: Float32Array, sampleRate: number) {
-  let energy = 0;
-  for (let index = 0; index < buffer.length; index += 1) energy += buffer[index] * buffer[index];
-  if (energy / buffer.length < 0.0008) return -1;
-  let best = 0;
-  let bestLag = -1;
-  const minLag = Math.floor(sampleRate / 480);
-  const maxLag = Math.min(Math.floor(sampleRate / 70), Math.floor(buffer.length / 2));
-  for (let lag = minLag; lag < maxLag; lag += 1) {
-    let sum = 0;
-    for (let index = 0; index < buffer.length - lag; index += 2) sum += buffer[index] * buffer[index + lag];
-    if (sum > best) {
-      best = sum;
-      bestLag = lag;
-    }
-  }
-  return bestLag > 0 ? sampleRate / bestLag : -1;
 }
 
 function chordSymbolSafe(root: number, add: number, quality: string, naming: Parameters<typeof noteName>[1]) {

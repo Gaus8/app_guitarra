@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { usePrefs } from "./context/Prefs";
 import { stopTransport } from "./lib/transport";
 import { Segmented } from "./components/ui";
@@ -13,91 +13,88 @@ import { SongsView } from "./views/SongsView";
 import { RiffsView } from "./views/RiffsView";
 import { PracticeView } from "./views/PracticeView";
 
-const NAV = [
-  { to: "/", label: "Inicio", end: true },
-  { to: "/diapason", label: "Diapasón" },
-  { to: "/acordes", label: "Acordes" },
-  { to: "/formacion", label: "Formación" },
-  { to: "/escalas", label: "Escalas" },
-  { to: "/teoria", label: "Teoría" },
-  { to: "/canciones", label: "Canciones" },
-  { to: "/riffs", label: "Riffs" },
-  { to: "/practica", label: "Práctica" },
+import { useCourse } from "./context/Course";
+import { LessonView } from "./views/LessonView";
+import { Icon, type IconName } from "./components/Icon";
+
+const groups: [string, [string, string, IconName][]][] = [
+  ["Aprender", [["/", "Mi curso", "course"], ["/practica", "Práctica", "practice"]]],
+  ["Biblioteca", [["/teoria", "Teoría musical", "book"], ["/diapason", "Diapasón", "board"], ["/acordes", "Acordes", "chord"], ["/formacion", "Formar acordes", "layers"], ["/escalas", "Escalas", "scales"]]],
+  ["Repertorio", [["/canciones", "Canciones", "songs"], ["/riffs", "Riffs", "riff"]]],
 ];
 
 export function App() {
   const prefs = usePrefs();
+  const { last, temporary } = useCourse();
   const { pathname } = useLocation();
   const mainRef = useRef<HTMLElement>(null);
-
+  const [open, setOpen] = useState(false);
+  const coursePage = pathname === "/" || pathname.startsWith("/curso/");
   useEffect(() => {
     mainRef.current?.scrollTo(0, 0);
+    window.scrollTo(0, 0);
     stopTransport();
+    setOpen(false);
   }, [pathname]);
 
   return (
-    <div className="min-h-screen bg-bg text-ink md:grid md:h-screen md:grid-cols-[240px_1fr] md:overflow-hidden">
-      <aside className="sticky top-0 z-30 border-b border-white/10 bg-bg/95 backdrop-blur md:static md:flex md:h-screen md:flex-col md:overflow-y-auto md:border-r md:border-b-0">
-        <div className="px-4 py-4">
-          <p className="font-serif text-3xl italic">Mástil</p>
-          <p className="text-[11px] tracking-[0.16em] text-muted uppercase">Cuaderno de guitarra</p>
+    <div className="shell" onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}>
+      <aside className="sidebar">
+        <div className="brand-row">
+          <Link to="/" className="brand" onClick={()=>setOpen(false)}>
+            <svg width="36" height="40" viewBox="0 0 40 44" aria-hidden="true">
+              <path fill="currentColor" d="M20 41C12 41-3 16 3 8 9 0 31 0 37 8 43 16 28 41 20 41"/>
+              <path fill="none" stroke="#202220" strokeLinecap="round" strokeWidth="2.6" d="M12 14v5m5-9v15m6-12v16m5-15v6"/>
+            </svg>Mástil
+          </Link>
+          <button type="button" className="mobile-menu" aria-label="Menú" aria-expanded={open} onClick={()=>setOpen(!open)}><Icon name={open?"close":"menu"} size={24}/></button>
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-1 md:flex-col md:overflow-visible">
-          {NAV.map((item, index) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) =>
-                `flex shrink-0 items-baseline gap-3 rounded-2xl px-3 py-2 text-sm ${isActive ? "bg-white/10 text-amber" : "text-ink/80 hover:bg-white/5"}`
-              }
-            >
-              <span className="w-5 text-[11px] text-muted">{String(index + 1).padStart(2, "0")}</span>
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="flex flex-wrap items-center gap-2 border-t border-white/10 px-3 py-3">
-          <Segmented
-            value={prefs.system}
-            onChange={prefs.setSystem}
-            options={[
-              { id: "cipher", label: "C D E" },
-              { id: "latin", label: "Do Re Mi" },
-            ]}
-          />
-          <Segmented
-            value={prefs.accidental}
-            onChange={prefs.setAccidental}
-            options={[
-              { id: "auto", label: "Auto" },
-              { id: "sharp", label: "#" },
-              { id: "flat", label: "b" },
-            ]}
-          />
-          <label className="flex items-center gap-2 px-1 text-xs text-muted">
-            <input type="checkbox" checked={prefs.preview} onChange={(event) => prefs.setPreview(event.target.checked)} className="accent-amber" />
-            Sonar al pulsar
-          </label>
+        <div className={open?"nav-body visible-menu":"nav-body"}>
+          <nav onClick={()=>setOpen(false)}>
+            {groups.map(([group,links])=><div key={group}>
+              <div className="nav-label">{group}</div>
+              {links.map(([path,label,icon])=><NavLink key={path} to={path} end={path==="/"} className={({isActive})=>isActive||path==="/"&&coursePage?"nav-link active":"nav-link"}>
+                <Icon name={icon}/>{label}
+              </NavLink>)}
+            </div>)}
+          </nav>
+          <details className="settings">
+            <summary><Icon name="sliders"/>Preferencias<Icon name="down" size={16}/></summary>
+            <div className="space-y-3 px-2 pt-3 text-sm">
+              <p>Nombre de las notas</p>
+              <Segmented value={prefs.system} onChange={prefs.setSystem} options={[{id:"latin",label:"Do Re Mi"},{id:"cipher",label:"C D E"}]}/>
+              <p>Alteraciones</p>
+              <Segmented value={prefs.accidental} onChange={prefs.setAccidental} options={[{id:"auto", label:"Auto"},{id:"sharp",label:"♯"},{id:"flat",label:"♭"}]}/>
+              <label className="flex gap-2"><input type="checkbox" checked={prefs.preview} onChange={e=>prefs.setPreview(e.target.checked)}/>Sonar al pulsar</label>
+            </div>
+          </details>
         </div>
       </aside>
-      <main ref={mainRef} className="px-4 py-6 md:overflow-y-auto md:px-8 md:py-8">
-        <Routes>
-          <Route path="/" element={<HomeView />} />
-          <Route path="/diapason" element={<FretboardView />} />
-          <Route path="/acordes" element={<ChordsView />} />
-          <Route path="/formacion" element={<FormationView />} />
-          <Route path="/escalas" element={<ScalesView />} />
-          <Route path="/teoria" element={<TheoryView />} />
-          <Route path="/teoria/:chapter" element={<TheoryView />} />
-          <Route path="/canciones" element={<SongsView />} />
-          <Route path="/canciones/:id" element={<SongsView />} />
-          <Route path="/riffs" element={<RiffsView />} />
-          <Route path="/riffs/:id" element={<RiffsView />} />
-          <Route path="/practica" element={<PracticeView />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-        <footer className="mt-16 text-xs text-muted">Mástil · para estudiar con la guitarra en la mano.</footer>
+      <main ref={mainRef}>
+        <div className="content">
+          <div className="topbar">
+            {coursePage && pathname==="/" ? <h1>Mi curso</h1> :
+              <Link className="back-link" to={!coursePage&&last?`/curso/${last.id}`:"/"}><Icon name="back" size={17}/>{!coursePage&&last?"Volver a la lección":"Mi curso"}</Link>}
+            <div className="shortcuts">
+              <NavLink to="/practica/afinador"><Icon name="tuner"/>Afinador</NavLink>
+              <NavLink to="/practica/metronomo"><Icon name="tempo"/>Metrónomo</NavLink>
+            </div>
+          </div>
+          {temporary && <p role="alert" className="mb-4 text-amber">El almacenamiento está bloqueado. Tu progreso solo durará esta sesión.</p>}
+          <Routes>
+            <Route path="/" element={<HomeView />} />
+            <Route path="/curso/:id" element={<LessonView />} />
+            <Route path="/diapason" element={<FretboardView />} />
+            <Route path="/acordes" element={<ChordsView />} />
+            <Route path="/formacion" element={<FormationView />} />
+            <Route path="/escalas" element={<ScalesView />} />
+            <Route path="/teoria/:chapter?" element={<TheoryView />} />
+            <Route path="/canciones/:id?" element={<SongsView />} />
+            <Route path="/riffs/:id?" element={<RiffsView />} />
+            <Route path="/practica/:tool?" element={<PracticeView key={pathname} />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </div>
       </main>
     </div>
   );

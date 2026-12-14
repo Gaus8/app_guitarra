@@ -91,7 +91,7 @@ export function Fretboard({
                     <button
                       type="button"
                       onClick={() => onNote(note)}
-                      className={`relative z-10 grid place-items-center rounded-full ${show ? `h-7 w-7 text-[10px] font-medium ${look} ${marked ? "ring-2 ring-white" : ""}` : "h-2 w-2 bg-white/15"}`}
+                      className={`relative z-10 grid place-items-center rounded-full ${show ? `h-7 w-7 text-[10px] font-medium ${look} ${marked || (role && spot) ? "ring-2 ring-white" : ""}` : "h-2 w-2 bg-white/15"}`}
                       aria-label={`${name}, traste ${fret}, ${noteName(note.pc, naming)}`}
                     >
                       {show ? text : ""}

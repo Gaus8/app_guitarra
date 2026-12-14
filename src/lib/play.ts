@@ -80,7 +80,7 @@ export function scheduleSong(
   });
   const ms = cursor * beat * 1000;
   later((start - ctx.currentTime) * 1000 + ms, () => onBar(null));
-  return ms + 80;
+  return ms;
 }
 
 export function scheduleStrum(strum: Strum, bpm: number, frets: number[], loops = 4, onStep?: (index: number) => void) {
@@ -107,6 +107,7 @@ export function scheduleRiff(
   notes: { s: number; f: number; t: number; bend?: boolean }[],
   bpm: number,
   onTime: (time: number | null) => void,
+  loopBeats: number,
 ) {
   const ctx = ensureAudio();
   if (!ctx) return 0;
@@ -119,7 +120,7 @@ export function scheduleRiff(
     later((when - ctx.currentTime) * 1000, () => onTime(note.t));
     end = Math.max(end, note.t);
   });
-  const ms = (end + 0.8) * beat * 1000;
+  const ms = Math.max(loopBeats, end) * beat * 1000;
   later((start - ctx.currentTime) * 1000 + ms, () => onTime(null));
   return ms;
 }

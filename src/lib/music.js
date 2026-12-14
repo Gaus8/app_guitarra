@@ -436,6 +436,10 @@ var SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   function parseChord(symbol) {
     if (!symbol) return null;
     var raw = String(symbol).trim().replace("♯", "#").replace("♭", "b");
+    var latin = { do: "C", re: "D", mi: "E", fa: "F", sol: "G", la: "A", si: "B" };
+    raw = raw.replace(/^(do|re|mi|fa|sol|la|si)/i, function (name) { return latin[name.toLowerCase()]; })
+      .replace(/^[a-g]/, function (name) { return name.toUpperCase(); })
+      .replace(/\s*menor$/i, "m").replace(/\s*mayor$/i, "").replace(/\s+/g, "");
     var match = raw.match(/^([A-G](?:#|b)?)(.*)$/);
     if (!match) return null;
     var rootPc = pcOfName(match[1]);
@@ -614,7 +618,8 @@ var SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
     var step = gap == null ? 0.028 : gap;
     frets.forEach(function (fret, i) {
       if (fret < 0) return;
-      pluck(OPEN_MIDI[i] + fret, t + i * step, 1.7);
+      var order = step < 0 ? frets.length - 1 - i : i;
+      pluck(OPEN_MIDI[i] + fret, t + order * Math.abs(step), 1.7);
     });
   }
 

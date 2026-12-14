@@ -11,7 +11,7 @@ const LABELS = ["E", "A", "D", "G", "B", "e"];
 
 export function RiffsView() {
   const { id } = useParams();
-  if (id) return <RiffDetail id={id} />;
+  if (id) return <RiffDetail key={id} id={id} />;
   return <RiffList />;
 }
 
@@ -80,7 +80,8 @@ function RiffDetail({ id }: { id: string }) {
       stopTransport();
       const ms = scheduleRiff(riff!.notes, bpm, (time) => {
         if (token.current === runId) setCursor(time);
-      });
+      }, riff!.loop);
+      if (!ms) return;
       later(ms, () => {
         if (token.current === runId && loopRef.current) run();
       });
@@ -107,7 +108,7 @@ function RiffDetail({ id }: { id: string }) {
         <Button onClick={stop}>Parar</Button>
         <label className="flex items-center gap-2 text-sm text-muted">
           {bpm} bpm
-          <input type="range" min={0.5} max={1.15} step={0.05} value={speed} onChange={(event) => setSpeed(Number(event.target.value))} />
+          <input type="range" min={0.5} max={1.15} step={0.05} value={speed} onChange={(event) => { stop(); setSpeed(Number(event.target.value)); }} />
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} className="accent-amber" />
@@ -119,7 +120,7 @@ function RiffDetail({ id }: { id: string }) {
       </div>
       <div className="overflow-x-auto rounded-3xl bg-[#1a120c] p-4 font-mono text-sm leading-6">
         {[5, 4, 3, 2, 1, 0].map((string) => (
-          <div key={string} className="flex">
+          <div key={string} className="flex w-max">
             <span className="w-6 text-amber">{LABELS[string]}</span>
             <span className="text-white/30">|</span>
             {cols.map((col, index) => {

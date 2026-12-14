@@ -45,11 +45,11 @@ export function ChordsView() {
     <div>
       <PageHeader
         kicker="Acordes"
-        title="Todos los que de verdad se usan."
-        lede="Doce fundamentales y cada tipo, con la digitación más cómoda primero y las formas del mástil detrás. El punto ámbar es la fundamental."
+        title="Diccionario de acordes"
+        lede="Elige la nota que da nombre al acorde (fundamental) y el tipo. En el diagrama, la cuerda gruesa queda a la izquierda. El círculo indica cuerda al aire y la cruz señala qué cuerda omitir."
       />
       <div className="mb-6 grid gap-4">
-        <Field label="Buscar, por ejemplo F#m7 o Bbm">
+        <Field label="Buscar por nombre o símbolo">
           <input
             value={query}
             onChange={(event) => {
@@ -58,12 +58,13 @@ export function ChordsView() {
               const parsed = parseChord(value.trim());
               if (parsed) update({ r: parsed.rootPc, q: parsed.qualityId });
             }}
-            placeholder="Cmaj7, Em, Bb, Dsus4"
+            placeholder="Mi menor, Em, Sol, Fa♯m7…"
             className="w-full max-w-md rounded-2xl border border-white/10 bg-panel px-4 py-3 text-ink outline-none"
           />
+          {query.trim() && !parseChord(query) && <p className="mt-2 text-sm text-amber">No se reconoce ese acorde. Prueba con La menor o Am.</p>}
         </Field>
         <Field label="Fundamental">
-          <RootPicker value={root} onChange={(pc) => update({ r: pc })} naming={prefs.naming} />
+          <RootPicker value={root} onChange={(pc) => { setQuery(""); update({ r: pc }); }} naming={prefs.naming} />
         </Field>
         {groups.map((group) => (
           <Field key={group.id} label={group.label}>
@@ -72,10 +73,10 @@ export function ChordsView() {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => update({ q: item.id })}
+                  onClick={() => { setQuery(""); update({ q: item.id }); }}
                   className={`rounded-full px-3 py-1.5 text-sm ${item.id === quality ? "bg-amber text-paper-ink" : "bg-white/5 hover:bg-white/10"}`}
                 >
-                  {item.symbol || "mayor"}
+                  {item.id === "min" ? "menor (m)" : item.symbol || "mayor"}
                 </button>
               ))}
             </div>

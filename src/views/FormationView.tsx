@@ -21,8 +21,8 @@ export function FormationView() {
     <div>
       <PageHeader
         kicker="Formación"
-        title="Un acorde es una suma."
-        lede="La fundamental no se discute. Lo que cambia el carácter es qué intervalos apilas encima. Baja la tercera y el mayor se vuelve menor."
+        title="Cómo se forma un acorde"
+        lede="Elige una nota de partida y un tipo de acorde. Pulsa las notas resaltadas para escuchar sus intervalos. Compara mayor y menor para ver cómo cambia la tercera."
       />
       <div className="mb-6 space-y-4">
         <RootPicker value={root} onChange={setRoot} naming={prefs.naming} />
@@ -34,7 +34,7 @@ export function FormationView() {
               onClick={() => setQuality(item.id)}
               className={`rounded-full px-3 py-1.5 text-sm ${item.id === quality ? "bg-amber text-paper-ink" : "bg-white/5"}`}
             >
-              {item.symbol || "mayor"}
+              {["min", "dim"].includes(item.id) ? item.name + " (" + item.symbol + ")" : item.symbol || "mayor"}
             </button>
           ))}
         </div>
@@ -61,7 +61,7 @@ export function FormationView() {
             <button
               key={semi}
               type="button"
-              onClick={() => playMidi(60 + ((pc + 12 - 0) % 12))}
+              onClick={() => playMidi(48 + root + semi)}
               className={`rounded-xl px-1 py-3 text-center ${tone ? "bg-amber text-paper-ink" : "bg-white/5 text-muted"}`}
             >
               <span className="block text-[10px] uppercase">{tone ? tone.token : semi}</span>

@@ -32,7 +32,7 @@ function read() {
     }>;
     return {
       accidental: raw.accidental ?? "auto",
-      system: raw.system ?? "cipher",
+      system: raw.system ?? "latin",
       preview: raw.preview ?? true,
       studied: raw.studied ?? {},
       favs: raw.favs ?? { songs: [], riffs: [] },
@@ -40,7 +40,7 @@ function read() {
   } catch {
     return {
       accidental: "auto" as const,
-      system: "cipher" as const,
+      system: "latin" as const,
       preview: true,
       studied: {},
       favs: { songs: [] as string[], riffs: [] as string[] },
@@ -57,7 +57,7 @@ export function PrefsProvider({ children }: { children: ReactNode }) {
   const [favs, setFavs] = useState(initial.favs);
 
   useEffect(() => {
-    localStorage.setItem(KEY, JSON.stringify({ accidental, system, preview, studied, favs }));
+    try { localStorage.setItem(KEY, JSON.stringify({ accidental, system, preview, studied, favs })); } catch { /* Sesión temporal */ }
   }, [accidental, system, preview, studied, favs]);
 
   const value = useMemo<PrefState>(() => {

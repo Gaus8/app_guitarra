@@ -12,7 +12,7 @@ const LEVEL: Record<number, string> = { 1: "Fácil", 2: "Media", 3: "Trabajada" 
 
 export function SongsView() {
   const { id } = useParams();
-  if (id) return <SongDetail id={id} />;
+  if (id) return <SongDetail key={id} id={id} />;
   return <SongList />;
 }
 
@@ -107,6 +107,7 @@ function SongDetail({ id }: { id: string }) {
       const ms = scheduleSong(song!, bpm, (bar) => {
         if (token.current === runId) setCurrent(bar);
       });
+      if (!ms) return;
       later(ms, () => {
         if (token.current === runId && loopRef.current) run();
       });
@@ -134,7 +135,7 @@ function SongDetail({ id }: { id: string }) {
         <Button onClick={stop}>Parar</Button>
         <label className="flex items-center gap-2 text-sm text-muted">
           {bpm} bpm
-          <input type="range" min={48} max={180} value={bpm} onChange={(event) => setBpm(Number(event.target.value))} />
+          <input type="range" min={48} max={180} value={bpm} onChange={(event) => { stop(); setBpm(Number(event.target.value)); }} />
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={loop} onChange={(event) => setLoop(event.target.checked)} className="accent-amber" />
